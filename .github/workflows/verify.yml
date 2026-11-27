@@ -1,0 +1,23 @@
+name: Verify AgentOS-nano
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  boot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y qemu-system-x86 e2fsprogs
+      - name: Build the VM
+        run: |
+          sudo bash build.sh
+          sudo chown "$(id -u):$(id -g)" dist/disk.img
+      - name: Test VM boot and Codex
+        run: python3 tests/boot.py

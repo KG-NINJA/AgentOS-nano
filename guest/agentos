@@ -1,0 +1,35 @@
+#!/bin/sh
+
+case "$1" in
+    boot)
+        # The early initramfs already mounts proc, sysfs and devtmpfs.
+        mount -o remount,rw /
+        mkdir -p /dev/pts /run /home/codex
+        mount -t devpts -o mode=0620 devpts /dev/pts
+        mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs /run
+        chmod 0700 /home/codex
+        chown codex:codex /home/codex
+
+        hostname agentos-nano
+        ip link set lo up
+        if modprobe virtio_net && ip link set eth0 up; then
+            udhcpc -b -t 3 -T 2 -i eth0
+        else
+            echo 'AgentOS-nano could not start its network interface.' >&2
+        fi
+        ;;
+    session)
+        stty rows 24 cols 80
+        export TERM=xterm-256color
+        echo 'AgentOS-nano ready. Run codex to start or exit to shut down.'
+        # BusyBox init attaches this session to the serial console.
+        # Expand HOME only after switching to the codex user.
+        # shellcheck disable=SC2016
+        su -l codex -c 'export PATH=/usr/local/bin:/usr/bin:/bin; umask 077; mkdir -p "$HOME/workspace" && cd "$HOME/workspace" && exec bash -i'
+        poweroff
+        ;;
+    shutdown)
+        sync
+        mount -o remount,ro /
+        ;;
+esac
