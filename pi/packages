@@ -1,0 +1,6 @@
+bash
+bubblewrap
+ca-certificates
+curl
+git
+rpi-swap

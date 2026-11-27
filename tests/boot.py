@@ -25,12 +25,6 @@ def send(vm, data):
 
 
 def wait_for(vm, marker):
-    # Reply to terminal queries while Codex renders its first screen.
-    replies = {
-        b"\x1b[6n": b"\x1b[1;1R",
-        b"\x1b]10;?\x1b\\": b"\x1b]10;rgb:ffff/ffff/ffff\x1b\\",
-        b"\x1b]11;?\x1b\\": b"\x1b]11;rgb:0000/0000/0000\x1b\\",
-    }
     deadline = time.monotonic() + 75
     received = b""
     while True:
@@ -41,15 +35,12 @@ def wait_for(vm, marker):
         if not chunk:
             break
         received += chunk
-        for query in tuple(replies):
-            if query in received:
-                send(vm, replies.pop(query))
         if marker in received.replace(b"\r\n", b"\n"):
             return
     raise RuntimeError(received.decode(errors="replace"))
 
 
-def boot(checks, check_tui=False):
+def boot(checks):
     root = Path(__file__).resolve().parents[1]
     with subprocess.Popen(
         ["bash", str(root / "run.sh")],
@@ -62,13 +53,6 @@ def boot(checks, check_tui=False):
             # The success token is split so serial input echo cannot satisfy the check.
             send(vm, (checks + " && printf '\\n%s%s\\n' NANO_ OK\n").encode())
             wait_for(vm, b"\nNANO_OK\n")
-            if check_tui:
-                send(vm, b"codex -c check_for_update_on_startup=false\n")
-                wait_for(vm, b"Sign in with ChatGPT")
-                # Onboarding discards input queued during its first paint.
-                time.sleep(1)
-                send(vm, b"\x03")
-                wait_for(vm, b"agentos-nano:~/workspace$ ")
             send(vm, b"exit\n")
             if vm.wait(timeout=30) != 0:
                 raise RuntimeError("QEMU exited unsuccessfully")
@@ -87,21 +71,23 @@ def main():
                 'test "$(id -u)" = 1000'
                 ' && test "$PWD" = /home/codex/workspace'
                 ' && test -t 0'
-                ' && codex --version | grep -q "^codex-cli "'
-                ' && codex login --help | grep -q -- --device-auth'
-                ' && git --version && rg --version'
+                ' && ! command -v codex'
+                ' && [[ "$PATH" == "$HOME/.local/bin:"* ]]'
+                ' && git --version && curl --version && bwrap --version'
                 ' && grep -q "^nameserver " /etc/resolv.conf'
-                f' && test "$(wget -qO- http://10.0.2.2:{port}/)" = nano-network-ok'
-                " && codex sandbox -c 'sandbox_mode=\"read-only\"' -- /bin/sh -c"
-                ' \'command -v touch && ! touch "$HOME/workspace/.nano-sandbox-write"\''
-                " && codex sandbox -c 'sandbox_mode=\"workspace-write\"' -- /bin/sh -c"
-                f" 'printf persisted > {marker}'",
-                check_tui=True,
+                f' && test "$(curl -fsS http://10.0.2.2:{port}/)" = nano-network-ok'
+                ' && bwrap --unshare-user --unshare-pid --unshare-net'
+                ' --ro-bind / / --dev /dev --proc /proc -- /bin/sh -c'
+                f" '! touch {marker}'"
+                ' && bwrap --unshare-user --unshare-pid --unshare-net'
+                ' --ro-bind / / --dev /dev --proc /proc --bind "$PWD" "$PWD"'
+                ' --chdir "$PWD" -- /bin/sh -c'
+                f" 'printf persisted > {marker}'"
             )
             boot(f'test "$(cat {marker})" = persisted && rm {marker}')
         finally:
             server.shutdown()
-    print("AgentOS-nano passed boot, Codex sign-in screen, sandbox, network and persistence checks.")
+    print("AgentOS-nano passed boot, dependency, sandbox, network and persistence checks.")
 
 
 if __name__ == "__main__":

@@ -21,11 +21,11 @@ case "$1" in
     session)
         stty rows 24 cols 80
         export TERM=xterm-256color
-        echo 'AgentOS-nano ready. Run codex to start or exit to shut down.'
+        echo 'AgentOS-nano ready. Run exit to shut down.'
         # BusyBox init attaches this session to the serial console.
         # Expand HOME only after switching to the codex user.
         # shellcheck disable=SC2016
-        su -l codex -c 'export PATH=/usr/local/bin:/usr/bin:/bin; umask 077; mkdir -p "$HOME/workspace" && cd "$HOME/workspace" && exec bash -i'
+        su -l codex -c 'export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"; umask 077; mkdir -p "$HOME/workspace" && cd "$HOME/workspace" && exec bash -i'
         poweroff
         ;;
     shutdown)

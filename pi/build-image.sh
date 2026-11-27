@@ -16,18 +16,7 @@ git -C "$build" fetch --quiet --depth=1 https://github.com/RPi-Distro/pi-gen.git
 git -C "$build" checkout --quiet --detach FETCH_HEAD
 
 stage="$build/stage2/05-agentos-nano"
-install -Dm755 "$project/pi/install.sh" "$stage/files/install.sh"
-cat > "$stage/00-run.sh" <<'STAGE'
-#!/usr/bin/env bash
-set -euo pipefail
-
-install -m755 files/install.sh "${ROOTFS_DIR}/root/install-agentos-nano.sh"
-on_chroot <<'CHROOT'
-bash /root/install-agentos-nano.sh
-rm /root/install-agentos-nano.sh
-CHROOT
-STAGE
-chmod 0755 "$stage/00-run.sh"
+install -Dm644 "$project/pi/packages" "$stage/00-packages-nr"
 
 cat > "$build/config" <<'CONFIG'
 IMG_NAME=agentos-nano-pi

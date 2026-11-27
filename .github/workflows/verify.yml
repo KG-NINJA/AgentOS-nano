@@ -19,5 +19,5 @@ jobs:
         run: |
           sudo bash build.sh
           sudo chown "$(id -u):$(id -g)" dist/disk.img
-      - name: Test VM boot and Codex
+      - name: Test VM boot and dependencies
         run: python3 tests/boot.py
